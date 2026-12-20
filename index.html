@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickChat</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="chat-app">
+    <!-- Top Header -->
+    <header class="chat-header">
+      <div class="header-info">
+        <div class="avatar">Q</div>
+        <div>
+          <h1>QuickChat</h1>
+          <p class="status">Local Demo Room</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Messages Area -->
+    <main class="chat-messages" id="messages">
+      <div class="message received">
+        <p>Welcome! Ab aap emoji 😊 aur photos 📷 bhi bhej sakte ho.</p>
+        <span class="time">Now</span>
+      </div>
+    </main>
+
+    <!-- Input Wrapper (Emoji Popup ke liye relative position) -->
+    <div class="input-wrapper">
+      <!-- Emoji Picker Popup (default hidden) -->
+      <div class="emoji-picker" id="emoji-picker" hidden>
+        <!-- Emojis JavaScript se add honge -->
+      </div>
+
+      <!-- Input Box -->
+      <form class="chat-input-area" id="chat-form">
+        <button type="button" class="icon-btn" id="emoji-btn" title="Add emoji">😊</button>
+
+        <button type="button" class="icon-btn" id="photo-btn" title="Send photo">📷</button>
+        <input type="file" id="photo-input" accept="image/*" hidden />
+
+        <input
+          type="text"
+          id="message-input"
+          placeholder="Type a message..."
+          autocomplete="off"
+        />
+        <button type="submit" class="send-btn">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
