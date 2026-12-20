@@ -1,14 +1,60 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getDatabase,
+  ref,
+  push,
+  onValue,
+  remove,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// 1. Firebase Config
+const firebaseConfig = {
+  apiKey: "AIzaSyAHsRH4Qnmr6PmqSJofhKeb2s9vaDEMgwA",
+  authDomain: "quickchat-app-c5ab9.firebaseapp.com",
+  databaseURL: "https://quickchat-app-c5ab9-default-rtdb.asia-southeast1.firebasedatabase.app/",
+  projectId: "quickchat-app-c5ab9",
+  storageBucket: "quickchat-app-c5ab9.firebasestorage.app",
+  messagingSenderId: "943868549613",
+  appId: "1:943868549613:web:2e7fd46147df1d63dcafe4"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// 2. HTML Elements
 const chatForm = document.getElementById("chat-form");
 const messageInput = document.getElementById("message-input");
 const messagesContainer = document.getElementById("messages");
-
+const roomLabel = document.getElementById("room-label");
+const copyLinkBtn = document.getElementById("copy-link-btn");
+const clearChatBtn = document.getElementById("clear-chat-btn");
 const emojiBtn = document.getElementById("emoji-btn");
 const emojiPicker = document.getElementById("emoji-picker");
-
 const photoBtn = document.getElementById("photo-btn");
 const photoInput = document.getElementById("photo-input");
 
-// Common emojis ki list (zaroorat ke hisaab se aur add kar sakte ho)
+// 3. Unique Room ID URL se padho (ya naya banao)
+const params = new URLSearchParams(window.location.search);
+let roomId = params.get("room");
+if (!roomId) {
+  roomId = "room-" + Math.random().toString(36).substring(2, 8);
+  params.set("room", roomId);
+  const newUrl = `${window.location.pathname}?${params.toString()}`;
+  window.history.replaceState({}, "", newUrl);
+}
+roomLabel.textContent = `Room: ${roomId}`;
+
+// 4. Har user device ka apna unique senderId (taaki green/white bubbles sahi rahein)
+let senderId = localStorage.getItem("quickchat_sender_id");
+if (!senderId) {
+  senderId = "user-" + Math.random().toString(36).substring(2, 10);
+  localStorage.setItem("quickchat_sender_id", senderId);
+}
+
+const roomMessagesRef = ref(db, `rooms/${roomId}/messages`);
+
+// 5. Emoji Picker
 const EMOJIS = [
   "😀", "😂", "😍", "🥰", "😎", "🤔",
   "👍", "👎", "🙏", "❤️", "🔥", "🎉",
@@ -16,115 +62,171 @@ const EMOJIS = [
   "😊", "🤗", "😴", "🥳", "😅", "✨"
 ];
 
-// Emoji buttons bana kar popup mein bhar rahe hain
 EMOJIS.forEach((emoji) => {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.classList.add("emoji-item");
   btn.textContent = emoji;
-
   btn.addEventListener("click", () => {
     messageInput.value += emoji;
     messageInput.focus();
   });
-
   emojiPicker.appendChild(btn);
 });
 
-// Emoji button click par popup open/close
 emojiBtn.addEventListener("click", (event) => {
-  event.stopPropagation(); // Document click handler ko turant trigger hone se rokta hai
+  event.stopPropagation();
   emojiPicker.hidden = !emojiPicker.hidden;
 });
 
-// Popup ke bahar click karne par band ho jaaye
 document.addEventListener("click", (event) => {
   if (!emojiPicker.contains(event.target) && event.target !== emojiBtn) {
     emojiPicker.hidden = true;
   }
 });
 
-// Current time helper
-function getCurrentTime() {
-  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+// 6. Time Helper
+function formatTime(timestamp) {
+  const date = timestamp ? new Date(timestamp) : new Date();
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-// Text ya Photo dono ke liye reusable message function
-function addMessage({ text = "", imageUrl = "", type = "sent" }) {
+// 7. Single Message Screen par Dikhana
+function renderMessage(msg) {
   const messageDiv = document.createElement("div");
-  messageDiv.classList.add("message", type);
+  const isMine = msg.senderId === senderId;
+  messageDiv.classList.add("message", isMine ? "sent" : "received");
 
-  if (imageUrl) {
+  if (msg.imageUrl) {
     const img = document.createElement("img");
-    img.src = imageUrl;
+    img.src = msg.imageUrl;
     img.alt = "Shared photo";
     img.classList.add("chat-photo");
     messageDiv.appendChild(img);
   }
 
-  if (text) {
+  if (msg.text) {
     const textP = document.createElement("p");
-    textP.textContent = text; // Safe against script injection
+    textP.textContent = msg.text;
     messageDiv.appendChild(textP);
   }
 
   const timeSpan = document.createElement("span");
   timeSpan.classList.add("time");
-  timeSpan.textContent = getCurrentTime();
+  timeSpan.textContent = formatTime(msg.timestamp);
   messageDiv.appendChild(timeSpan);
 
   messagesContainer.appendChild(messageDiv);
-  messagesContainer.scrollTop = messagesContainer.scrollHeight;
 }
 
-// Text message send
-chatForm.addEventListener("submit", (event) => {
+// 8. Real-time Listener: Firebase mein kuch bhi change ho, turant screen update!
+onValue(roomMessagesRef, (snapshot) => {
+  messagesContainer.innerHTML = "";
+
+  if (!snapshot.exists()) {
+    const empty = document.createElement("p");
+    empty.classList.add("empty-state");
+    empty.textContent = "Abhi koi message nahi hai. Link copy karke kisi ko bhejo aur chat shuru karo!";
+    messagesContainer.appendChild(empty);
+    return;
+  }
+
+  snapshot.forEach((childSnapshot) => {
+    renderMessage(childSnapshot.val());
+  });
+
+  messagesContainer.scrollTop = messagesContainer.scrollHeight;
+});
+
+// 9. Message Firebase mein Save Karna
+async function sendMessage({ text = "", imageUrl = "" }) {
+  try {
+    await push(roomMessagesRef, {
+      text,
+      imageUrl,
+      senderId,
+      timestamp: serverTimestamp()
+    });
+  } catch (err) {
+    alert("Message send nahi hua: " + err.message);
+  }
+}
+
+// Text send
+chatForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = messageInput.value.trim();
   if (!text) return;
 
-  addMessage({ text, type: "sent" });
   messageInput.value = "";
   emojiPicker.hidden = true;
+  await sendMessage({ text });
   messageInput.focus();
 });
 
-// Photo button click par hidden file picker kholo
-photoBtn.addEventListener("click", () => {
-  photoInput.click();
-});
+// 10. Photo Compress & Send
+function compressImage(file, maxWidth = 640, quality = 0.65) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, maxWidth / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
 
-// Jab user photo select kare
-photoInput.addEventListener("change", (event) => {
+photoBtn.addEventListener("click", () => photoInput.click());
+
+photoInput.addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
 
-  // Validation 1: Sirf image files allow karo
   if (!file.type.startsWith("image/")) {
     alert("Please sirf image file select karo.");
     photoInput.value = "";
     return;
   }
 
-  // Validation 2: 5 MB max size limit
-  if (file.size > 5 * 1024 * 1024) {
-    alert("Photo 5 MB se chhoti honi chahiye.");
-    photoInput.value = "";
-    return;
+  const caption = messageInput.value.trim();
+  messageInput.value = "";
+
+  try {
+    const compressedUrl = await compressImage(file);
+    await sendMessage({ text: caption, imageUrl: compressedUrl });
+  } catch (err) {
+    alert("Photo process nahi hui: " + err.message);
   }
 
-  const caption = messageInput.value.trim();
-  const reader = new FileReader();
+  photoInput.value = "";
+});
 
-  reader.onload = function (e) {
-    addMessage({
-      text: caption,
-      imageUrl: e.target.result,
-      type: "sent"
-    });
-    messageInput.value = "";
-  };
+// 11. Copy Invite Link
+copyLinkBtn.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    const oldText = copyLinkBtn.textContent;
+    copyLinkBtn.textContent = "✅ Copied";
+    setTimeout(() => (copyLinkBtn.textContent = oldText), 1500);
+  } catch {
+    prompt("Yeh link copy kar lo:", window.location.href);
+  }
+});
 
-  reader.readAsDataURL(file);
-  photoInput.value = ""; // Reset taaki same photo dobara select ho sake
+// 12. Clear Chat (Delete confirmation ke saath)
+clearChatBtn.addEventListener("click", async () => {
+  const ok = confirm("Is room ke saare messages delete karein?");
+  if (!ok) return;
+  await remove(roomMessagesRef);
 });

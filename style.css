@@ -28,36 +28,71 @@ body {
 .chat-header {
   background-color: #075e54;
   color: #ffffff;
-  padding: 14px 16px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
 .header-info {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .avatar {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
   border-radius: 50%;
   background-color: #25d366;
   color: #075e54;
   font-weight: bold;
-  font-size: 18px;
+  font-size: 17px;
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
 .chat-header h1 {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .status {
+  font-size: 11px;
+  opacity: 0.9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.header-btn {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border: none;
+  border-radius: 16px;
+  padding: 6px 10px;
   font-size: 12px;
-  opacity: 0.85;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.header-btn:hover {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+
+.header-btn.danger:hover {
+  background-color: rgba(239, 68, 68, 0.85);
 }
 
 /* Messages */
@@ -68,6 +103,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.empty-state {
+  text-align: center;
+  color: #6b7280;
+  font-size: 13px;
+  margin-top: 24px;
 }
 
 .message {
